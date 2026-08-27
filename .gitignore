@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# macOS
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local dataset
+data/acdc/
+
+# Evaluation outputs
+outputs/
+
+# Logs
+*.log
+
+# IDEs
+.vscode/
+.idea/
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+
+# Model checkpoints
+checkpoints/*.pth

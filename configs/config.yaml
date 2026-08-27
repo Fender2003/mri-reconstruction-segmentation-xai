@@ -1,0 +1,100 @@
+# ============================================================
+# MRI Reconstruction + Segmentation + XAI Configuration
+# ============================================================
+
+# ------------------------------------------------------------
+# Dataset
+# ------------------------------------------------------------
+
+dataset:
+  path: "./data/acdc"
+
+  train_fraction: 0.8
+
+  split_seed: 42
+
+
+# ------------------------------------------------------------
+# DataLoader
+# ------------------------------------------------------------
+
+dataloader:
+  batch_size: 8
+
+  num_workers: 2
+
+
+# ------------------------------------------------------------
+# MRI k-space undersampling
+# ------------------------------------------------------------
+
+sampling:
+
+  # Training uses random variable-density undersampling
+  train:
+    acceleration: 4
+    center_fraction: 0.08
+
+  # Validation uses one deterministic fixed mask
+  validation:
+    acceleration: 2
+    center_fraction: 0.08
+    seed: 42
+
+
+# ------------------------------------------------------------
+# Checkpoints
+# ------------------------------------------------------------
+
+checkpoints:
+
+  reconstruction: "./checkpoints/recon_model.pth"
+
+  segmentation: "./checkpoints/seg_model.pth"
+
+
+# ------------------------------------------------------------
+# Reconstruction
+# ------------------------------------------------------------
+
+reconstruction:
+
+  data_range: 1.0
+
+
+# ------------------------------------------------------------
+# Segmentation
+# ------------------------------------------------------------
+
+segmentation:
+
+  num_classes: 4
+
+  foreground_classes:
+    - 1
+    - 2
+    - 3
+
+
+# ------------------------------------------------------------
+# XAI
+# ------------------------------------------------------------
+
+xai:
+
+  target_class: 3
+
+  cam_percentile: 80
+
+
+# ------------------------------------------------------------
+# Full pipeline reliability
+# ------------------------------------------------------------
+
+reliability:
+
+  reconstruction_weight: 0.30
+
+  segmentation_weight: 0.40
+
+  xai_weight: 0.30
