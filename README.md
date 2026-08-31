@@ -1,561 +1,837 @@
-# MRI Reconstruction, Segmentation and XAI Reliability
+**# MRI Reconstruction, Segmentation and XAI Reliability**
 
 An evaluation pipeline for assessing the reliability of an end-to-end MRI reconstruction, cardiac segmentation, and explainable AI (XAI) workflow.
 
-## Pipeline Overview
+**## Pipeline Overview**
 
-```text
+\`\`\`text
+
 MRI Ground Truth
+
        |
+
        v
+
 K-space Undersampling
+
        |
+
        v
+
 Zero-Filled Reconstruction
+
        |
+
        v
+
 Reconstruction Network
+
        |
+
        v
+
 Data Consistency
+
        |
+
        v
+
 Reconstructed MRI
+
        |
+
        v
+
 Segmentation Network
+
        |
+
        v
+
 Predicted Cardiac Structures
+
        |
+
        +----------------------+
-       |                      |
+
+       \|                      |
+
        v                      v
+
  Segmentation             Grad-CAM
+
     Dice                     |
+
                              v
+
                     XAI Spatial Metrics
+
                              |
+
                              v
+
                     XAI Faithfulness
+
                              |
+
                              v
+
                     XAI Reliability
-       |                      |
+
+       \|                      |
+
        +----------+-----------+
+
                   v
+
           Full Pipeline
+
            Reliability
-```
 
-## Main Evaluation Components
+\`\`\`
 
-### 1. MRI Reconstruction
+**## Main Evaluation Components**
+
+**### 1. MRI Reconstruction**
 
 The reconstruction stage evaluates recovery of MRI images from undersampled k-space data.
 
 Metrics:
-- L1 error
-- PSNR
-- L1 improvement over zero-filled reconstruction
-- PSNR improvement over zero-filled reconstruction
+
+\- L1 error
+
+\- PSNR
+
+\- L1 improvement over zero-filled reconstruction
+
+\- PSNR improvement over zero-filled reconstruction
 
 Current validation configuration:
-- Acceleration factor: `2`
-- Center fraction: `0.08`
-- Sampling seed: `42`
 
-> Note: the training sampling configuration remains at acceleration `4`. The current validation configuration is intentionally `2` as specified in `configs/config.yaml`.
+\- Acceleration factor: \`2\`
 
-### 2. Cardiac Segmentation
+\- Center fraction: \`0.08\`
+
+\- Sampling seed: \`42\`
+
+\> Note: the training sampling configuration remains at acceleration \`4\`. The current validation configuration is intentionally \`2\` as specified in \`configs/config.yaml\`.
+
+**### 2. Cardiac Segmentation**
 
 The reconstructed image is passed to the trained segmentation model.
 
 The current setup uses four classes:
 
-```text
-0 = Background
-1 = Foreground class 1
-2 = Foreground class 2
-3 = Foreground class 3
-```
+\`\`\`text
 
-Foreground classes: `[1, 2, 3]`
+0 = Background
+
+1 = Foreground class 1
+
+2 = Foreground class 2
+
+3 = Foreground class 3
+
+\`\`\`
+
+Foreground classes: \`[1, 2, 3]\`
 
 The mean foreground Dice score is used as the segmentation reliability component.
 
-### 3. Explainable AI
+**### 3. Explainable AI**
 
 Grad-CAM evaluates whether the segmentation model's explanations correspond to the target cardiac structure.
 
-Current target class: `3`
+Current target class: \`3\`
 
-The top `80th percentile` of Grad-CAM activations is treated as the important explanation region.
+The top \`80th percentile\` of Grad-CAM activations is treated as the important explanation region.
 
-#### XAI Spatial Metrics
+**#### XAI Spatial Metrics**
 
 - CAM Precision
 - CAM Coverage / Recall
 - CAM IoU
 
+The three metrics are reported separately. For the composite XAI spatial
+reliability, CAM Coverage / Recall is used because it directly measures
+the proportion of the ground-truth target region covered by the important
+Grad-CAM region.
+
 ```text
-XAI Spatial Reliability =
-(Precision + Recall + IoU) / 3
+XAI Spatial Reliability = CAM Coverage / Recall
 ```
 
-#### XAI Faithfulness
+**#### XAI Faithfulness**
 
 Faithfulness is evaluated by removing the most important Grad-CAM regions and measuring the resulting change in model behaviour.
 
 Metrics:
-- Confidence Drop
-- Dice Drop
 
-```text
+\- Confidence Drop
+
+\- Dice Drop
+
+\`\`\`text
+
 XAI Faithfulness =
+
 (Confidence Drop + Dice Drop) / 2
-```
 
-```text
+\`\`\`
+
+\`\`\`text
+
 Overall XAI Reliability =
+
 (XAI Spatial Reliability + XAI Faithfulness) / 2
-```
 
-## Full Pipeline Reliability
+\`\`\`
 
-Current weights:
+**## Full Pipeline Reliability**
+
+The three major components contribute equally to the final pipeline score:
 
 ```text
-Reconstruction : 0.30
-Segmentation   : 0.40
-XAI            : 0.30
+Reconstruction : 33.33%
+Segmentation   : 33.33%
+XAI            : 33.33%
 ```
+
+The final pipeline reliability is calculated using an equal-weight
+geometric mean:
 
 ```text
 Full Pipeline Reliability =
-    0.30 x Reconstruction Reliability
-  + 0.40 x Segmentation Reliability
-  + 0.30 x Overall XAI Reliability
+
+(Reconstruction Reliability
+ x Segmentation Reliability
+ x Overall XAI Reliability)^(1/3)
 ```
 
-The final value is reported as both a score in `[0, 1]` and a percentage.
+The geometric mean prevents a high score in one component from fully
+compensating for substantially lower performance in another component.
 
-## Repository Structure
+The final value is reported both as a score in `[0, 1]` and as a percentage.
 
-```text
+
+Note: AI used for making the code reproducable from the notebook, and for plotting plots.
+
+**## Repository Structure**
+
+\`\`\`text
+
 mri-reconstruction-segmentation-xai/
+
 |
+
 +-- checkpoints/
-|   +-- recon_model.pth
-|   +-- seg_model.pth
+
+\|   +-- recon\_model.pth
+
+\|   +-- seg\_model.pth
+
 |
+
 +-- configs/
-|   +-- config.yaml
+
+\|   +-- config.yaml
+
 |
+
 +-- data/
-|   +-- README.md
+
+\|   +-- README.md
+
 |
+
 +-- outputs/
-|   +-- figures/
-|   +-- metrics/
-|   +-- xai/
+
+\|   +-- figures/
+
+\|   +-- metrics/
+
+\|   +-- xai/
+
 |
+
 +-- scripts/
-|   +-- evaluate.py
-|   +-- evaluate_all.py
-|   +-- visualize.py
-|   +-- xai_evaluate.py
+
+\|   +-- evaluate.py
+
+\|   +-- evaluate\_all.py
+
+\|   +-- visualize.py
+
+\|   +-- xai\_evaluate.py
+
 |
+
 +-- src/
-|   +-- config.py
-|   +-- data/
-|   |   +-- dataset.py
-|   |   +-- sampling.py
-|   +-- evaluation/
-|   |   +-- reconstruction_metrics.py
-|   |   +-- segmentation_metrics.py
-|   |   +-- reliability.py
-|   +-- models/
-|   |   +-- reconstruction.py
-|   |   +-- segmentation.py
-|   |   +-- loaders.py
-|   +-- reconstruction/
-|   |   +-- data_consistency.py
-|   +-- xai/
-|       +-- gradcam.py
-|       +-- faithfulness.py
+
+\|   +-- config.py
+
+\|   +-- data/
+
+\|   |   +-- dataset.py
+
+\|   |   +-- sampling.py
+
+\|   +-- evaluation/
+
+\|   |   +-- reconstruction\_metrics.py
+
+\|   |   +-- segmentation\_metrics.py
+
+\|   |   +-- reliability.py
+
+\|   +-- models/
+
+\|   |   +-- reconstruction.py
+
+\|   |   +-- segmentation.py
+
+\|   |   +-- loaders.py
+
+\|   +-- reconstruction/
+
+\|   |   +-- data\_consistency.py
+
+\|   +-- xai/
+
+\|       +-- gradcam.py
+
+\|       +-- faithfulness.py
+
 |
+
 +-- .gitignore
+
 +-- README.md
+
 +-- requirements.txt
-```
 
-# Installation
+\`\`\`
 
-## 1. Clone the Repository
+**# Installation**
 
-```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+**## 1. Clone the Repository**
+
+\`\`\`bash
+
+git clone \<YOUR\_GITHUB\_REPOSITORY\_URL>
+
 cd mri-reconstruction-segmentation-xai
-```
 
-Replace `<YOUR_GITHUB_REPOSITORY_URL>` with this repository's GitHub URL.
+\`\`\`
 
-## 2. Create a Python Virtual Environment
+Replace \`\<YOUR\_GITHUB\_REPOSITORY\_URL>\` with this repository's GitHub URL.
 
-The current development environment uses Python `3.10`.
+**## 2. Create a Python Virtual Environment**
 
-```bash
+The current development environment uses Python \`3.10\`.
+
+\`\`\`bash
+
 python3.10 -m venv .venv
-```
+
+\`\`\`
 
 Activate on macOS/Linux:
 
-```bash
+\`\`\`bash
+
 source .venv/bin/activate
-```
+
+\`\`\`
 
 On Windows:
 
-```powershell
+\`\`\`powershell
+
 .venv\Scripts\activate
-```
 
-After activation, the terminal should show `(.venv)`.
+\`\`\`
 
-## 3. Install Requirements
+After activation, the terminal should show \`(.venv)\`.
 
-All Python dependencies are listed in `requirements.txt`.
+**## 3. Install Requirements**
+
+All Python dependencies are listed in \`requirements.txt\`.
 
 Install them with:
 
-```bash
+\`\`\`bash
+
 pip install -r requirements.txt
-```
+
+\`\`\`
 
 The requirements include packages needed for:
-- PyTorch
-- MONAI
-- NumPy
-- NiBabel
-- scikit-image
-- scikit-learn
-- matplotlib
-- PyYAML
-- tqdm
-- Hugging Face dataset access
-- Grad-CAM
 
-### Verify the Environment
+\- PyTorch
 
-```bash
-python3 -c "import torch; print(torch.__version__)"
-```
+\- MONAI
 
-```bash
-python3 -c "import monai; print(monai.__version__)"
-```
+\- NumPy
 
-```bash
-python3 -c "import pytorch_grad_cam; print('Grad-CAM available')"
-```
+\- NiBabel
+
+\- scikit-image
+
+\- scikit-learn
+
+\- matplotlib
+
+\- PyYAML
+
+\- tqdm
+
+\- Hugging Face dataset access
+
+\- Grad-CAM
+
+**### Verify the Environment**
+
+\`\`\`bash
+
+python3 -c "import torch; print(torch.\_\_version\_\_)"
+
+\`\`\`
+
+\`\`\`bash
+
+python3 -c "import monai; print(monai.\_\_version\_\_)"
+
+\`\`\`
+
+\`\`\`bash
+
+python3 -c "import pytorch\_grad\_cam; print('Grad-CAM available')"
+
+\`\`\`
 
 The project should be run from the repository root with the virtual environment activated.
 
-# Dataset
+**# Dataset**
 
 The project uses the ACDC (Automated Cardiac Diagnosis Challenge) dataset.
 
 Expected local structure:
 
-```text
+\`\`\`text
+
 data/
+
 +-- acdc/
+
     +-- train/
-    |   +-- patient001/
-    |   +-- patient002/
-    |   +-- ...
+
+    \|   +-- patient001/
+
+    \|   +-- patient002/
+
+    \|   +-- ...
+
     |
+
     +-- test/
-    |   +-- patient101/
-    |   +-- ...
+
+    \|   +-- patient101/
+
+    \|   +-- ...
+
     |
+
     +-- train.csv
+
     +-- test.csv
-```
+
+\`\`\`
 
 The evaluation code expects the dataset at:
 
-```text
+\`\`\`text
+
 data/acdc
-```
+
+\`\`\`
 
 This path can be changed in:
 
-```text
+\`\`\`text
+
 configs/config.yaml
-```
 
-The ACDC dataset is **not included in this repository**.
+\`\`\`
 
-# Model Checkpoints
+The ACDC dataset is **\*\*not included in this repository\*\***.
+
+**# Model Checkpoints**
 
 The evaluation pipeline uses pre-trained model checkpoints and does not train the models during evaluation.
 
 Expected checkpoints:
 
-```text
+\`\`\`text
+
 checkpoints/
-+-- recon_model.pth
-+-- seg_model.pth
-```
 
-The reconstruction checkpoint is loaded into `ResidualReconNet`.
++-- recon\_model.pth
 
-The segmentation checkpoint is loaded into `SegmentationModel`.
++-- seg\_model.pth
+
+\`\`\`
+
+The reconstruction checkpoint is loaded into \`ResidualReconNet\`.
+
+The segmentation checkpoint is loaded into \`SegmentationModel\`.
 
 Checkpoint paths are configured in:
 
-```yaml
+\`\`\`yaml
+
 checkpoints:
-  reconstruction: "./checkpoints/recon_model.pth"
-  segmentation: "./checkpoints/seg_model.pth"
-```
+
+  reconstruction: "./checkpoints/recon\_model.pth"
+
+  segmentation: "./checkpoints/seg\_model.pth"
+
+\`\`\`
 
 Training is not required to run the evaluation pipeline, provided the required trained checkpoints are available locally.
 
-> Model checkpoint files are excluded from the Git repository through `.gitignore`. Obtain the corresponding trained checkpoints separately before running evaluation.
+\> Model checkpoint files are excluded from the Git repository through \`.gitignore\`. Obtain the corresponding trained checkpoints separately before running evaluation.
 
-# Configuration
+**# Configuration**
 
 Major evaluation settings are controlled through:
 
-```text
+\`\`\`text
+
 configs/config.yaml
-```
+
+\`\`\`
 
 Current configuration:
 
-```yaml
+\`\`\`yaml
+
 dataset:
+
   path: "./data/acdc"
-  train_fraction: 0.8
-  split_seed: 42
+
+  train\_fraction: 0.8
+
+  split\_seed: 42
 
 dataloader:
-  batch_size: 8
-  num_workers: 2
+
+  batch\_size: 8
+
+  num\_workers: 2
 
 sampling:
+
   train:
+
     acceleration: 4
-    center_fraction: 0.08
+
+    center\_fraction: 0.08
 
   validation:
+
     acceleration: 2
-    center_fraction: 0.08
+
+    center\_fraction: 0.08
+
     seed: 42
 
 reconstruction:
-  data_range: 1.0
+
+  data\_range: 1.0
 
 segmentation:
-  num_classes: 4
-  foreground_classes: [1, 2, 3]
+
+  num\_classes: 4
+
+  foreground\_classes: [1, 2, 3]
 
 xai:
-  target_class: 3
-  cam_percentile: 80
+
+  target\_class: 3
+
+  cam\_percentile: 80
 
 reliability:
-  reconstruction_weight: 0.30
-  segmentation_weight: 0.40
-  xai_weight: 0.30
-```
+
+  reconstruction\_weight: 0.30
+
+  segmentation\_weight: 0.40
+
+  xai\_weight: 0.30
+
+\`\`\`
 
 The patient split is performed at the patient level so slices from the same patient cannot appear in both training and validation sets.
 
 The validation sampling mask is deterministic because it uses a fixed seed.
 
-# Running the Evaluation
+**# Running the Evaluation**
 
-## Reconstruction + Segmentation
+**## Reconstruction + Segmentation**
 
-```bash
+\`\`\`bash
+
 python3 -m scripts.evaluate
-```
+
+\`\`\`
 
 Reports:
-- Zero-filled L1
-- Final reconstruction L1
-- Zero-filled PSNR
-- Final reconstruction PSNR
-- L1 improvement
-- PSNR improvement
-- Mean segmentation Dice
+
+\- Zero-filled L1
+
+\- Final reconstruction L1
+
+\- Zero-filled PSNR
+
+\- Final reconstruction PSNR
+
+\- L1 improvement
+
+\- PSNR improvement
+
+\- Mean segmentation Dice
 
 The script also returns the calculated metrics programmatically for the full evaluation pipeline.
 
-## XAI Evaluation
+**## XAI Evaluation**
 
-```bash
-python3 -m scripts.xai_evaluate
-```
+\`\`\`bash
+
+python3 -m scripts.xai\_evaluate
+
+\`\`\`
 
 Evaluates:
 
-### Spatial XAI
-- CAM Precision
-- CAM Coverage / Recall
-- CAM IoU
+**### Spatial XAI**
 
-### Faithfulness
-- Confidence Drop
-- Dice Drop
+\- CAM Precision
+
+\- CAM Coverage / Recall
+
+\- CAM IoU
+
+**### Faithfulness**
+
+\- Confidence Drop
+
+\- Dice Drop
 
 The XAI evaluation uses validation slices for which the target structure is present and a corresponding prediction is available.
 
-## Full Evaluation
+**## Full Evaluation**
 
-```bash
-python3 -m scripts.evaluate_all
-```
+\`\`\`bash
+
+python3 -m scripts.evaluate\_all
+
+\`\`\`
 
 This executes:
 
-```text
+\`\`\`text
+
 Reconstruction
+
       |
+
       v
+
 Segmentation
+
       |
+
       v
+
 XAI Spatial Evaluation
+
       |
+
       v
+
 XAI Faithfulness
+
       |
+
       v
+
 Reliability Calculation
+
       |
+
       v
+
 Final Pipeline Reliability
-```
+
+\`\`\`
 
 The final report contains all component metrics and the full pipeline reliability score.
 
-# Current Validation Setup
+**# Current Validation Setup**
 
-```text
+\`\`\`text
+
 Dataset:
+
     ACDC
 
 Patient split:
+
     80% training
+
     20% validation
 
 Split seed:
+
     42
 
 Validation patients:
+
     20
 
 Validation slices:
+
     173
 
 Validation slices with target LV:
+
     170
-```
+
+\`\`\`
 
 The models automatically use CUDA when available and otherwise fall back to CPU:
 
-```python
+\`\`\`python
+
 torch.device(
-    "cuda" if torch.cuda.is_available() else "cpu"
+
+    "cuda" if torch.cuda.is\_available() else "cpu"
+
 )
-```
+
+\`\`\`
 
 GPU training is not required for evaluation.
 
-# Current Evaluation Result
+**# Current Evaluation Result**
 
-The current local automated evaluation produced:
+The current reported evaluation uses the following reliability formulation:
 
 ```text
-Reconstruction Reliability : 0.4764
-Segmentation Reliability   : 0.9071
+Reconstruction Reliability : final reconstruction SSIM
 
-XAI Spatial Reliability    : 0.4080
-XAI Faithfulness           : 0.7846
-Overall XAI Reliability    : 0.5963
+Segmentation Reliability   : mean foreground Dice
 
-Full Pipeline Reliability  : 0.6846
-Full Pipeline Reliability  : 68.46%
+XAI Spatial Reliability    : CAM Coverage / Recall
+
+XAI Faithfulness           : mean(Confidence Drop, Dice Drop)
+
+Overall XAI Reliability    : mean(Spatial Reliability, Faithfulness)
+
+Full Pipeline Reliability  : geometric mean of
+                              Reconstruction, Segmentation, and XAI
 ```
 
-These values correspond to the current local checkpoints, dataset split, configuration, and evaluation implementation.
+The final value is reported as both a score in `[0, 1]` and a percentage.
 
-# Reproducibility
+**# Reproducibility**
 
 The following settings are explicitly controlled:
 
-- Patient split seed: `42`
-- Fixed validation sampling seed: `42`
-- Fixed validation k-space mask
-- Dataset path in `configs/config.yaml`
-- Model checkpoint paths in `configs/config.yaml`
-- Reliability weights in `configs/config.yaml`
+\- Patient split seed: \`42\`
+
+\- Fixed validation sampling seed: \`42\`
+
+\- Fixed validation k-space mask
+
+\- Dataset path in \`configs/config.yaml\`
+
+\- Model checkpoint paths in \`configs/config.yaml\`
+
+\- Reliability weights in \`configs/config.yaml\`
 
 For reproducibility, use the same:
-1. Dataset version
-2. Model checkpoints
-3. Configuration
-4. Python/dependency environment
 
-# Outputs
+1\. Dataset version
+
+2\. Model checkpoints
+
+3\. Configuration
+
+4\. Python/dependency environment
+
+**# Outputs**
 
 Generated evaluation artifacts can be stored under:
 
-```text
+\`\`\`text
+
 outputs/
+
 +-- figures/
+
 +-- metrics/
+
 +-- xai/
-```
 
-The `outputs/` directory is excluded from Git by default because it contains generated evaluation artifacts.
+\`\`\`
 
-# Development Notes
+The \`outputs/\` directory is excluded from Git by default because it contains generated evaluation artifacts.
 
-This repository is primarily an **evaluation pipeline**, rather than a model-training repository.
+**# Development Notes**
+
+This repository is primarily an **\*\*evaluation pipeline\*\***, rather than a model-training repository.
 
 The central objective is to evaluate the reliability of an already-trained:
 
-```text
+\`\`\`text
+
 MRI Reconstruction
+
         |
+
         v
+
 Cardiac Segmentation
+
         |
+
         v
+
 Explainable AI
-```
+
+\`\`\`
 
 workflow.
 
 Reliability calculations are implemented in:
 
-```text
+\`\`\`text
+
 src/evaluation/reliability.py
-```
+
+\`\`\`
 
 The complete evaluation entry point is:
 
-```text
-scripts/evaluate_all.py
-```
+\`\`\`text
 
-# License
+scripts/evaluate\_all.py
+
+\`\`\`
+
+**# License**
 
 Add the appropriate license for this project before public release.
 
